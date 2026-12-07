@@ -48,46 +48,74 @@ def page(name, value, *contents):
 app_ui = ui.page_fluid(
     ui.include_css(Path(__file__).with_name("dashboard.css")),
     ui.tags.header(
-        ui.h1("Análisis de Steam"),
-        ui.p("Actividad de jugadores y análisis de reseñas de videojuegos"),
+        ui.div(
+            ui.div(
+                ui.h1("Análisis de Steam"),
+                ui.p("Plataforma de análisis de actividad y opiniones de videojuegos"),
+                class_="heading-copy",
+            ),
+            ui.input_action_button("theme_toggle", "☀️ Cambiar a tema claro", class_="theme-button"),
+            class_="heading-row",
+        ),
         class_="dashboard-heading",
     ),
+    ui.tags.script("""
+      (() => {
+        const applyTheme = () => {
+          const button = document.getElementById("theme_toggle");
+          if (!button || button.dataset.themeReady) return;
+          button.dataset.themeReady = "true";
+          document.documentElement.dataset.theme = "dark";
+          button.addEventListener("click", () => {
+            const light = document.documentElement.dataset.theme !== "light";
+            document.documentElement.dataset.theme = light ? "light" : "dark";
+            button.textContent = light ? "🌙 Cambiar a tema oscuro" : "☀️ Cambiar a tema claro";
+          });
+        };
+        document.addEventListener("shiny:connected", applyTheme);
+        document.addEventListener("DOMContentLoaded", applyTheme);
+        setTimeout(applyTheme, 300);
+      })();
+    """),
     ui.layout_sidebar(
         ui.sidebar(
-            filters("ranking", "Filtros del ranking",
-                    game_select("games", "Juegos del catálogo", list(GAME_CHOICES), True),
+            filters("ranking", "Configurar ranking",
+                    game_select("games", "Videojuegos incluidos", list(GAME_CHOICES), True),
                     ui.input_action_button("refresh", "Actualizar conteos")),
-            filters("history", "Filtros del histórico",
+            filters("history", "Configurar histórico",
                     ui.input_select("days", "Periodo", {"1": "1 día", "7": "7 días", "30": "30 días"}, selected="7"),
-                    game_select("history_games", "Comparar hasta 3 juegos", list(GAME_CHOICES)[:3], True, 3)),
-            filters("reviews", "Filtros de reseñas",
+                    game_select("history_games", "Videojuegos (máximo 3)", list(GAME_CHOICES)[:3], True, 3)),
+            filters("reviews", "Explorar reseñas",
                     game_select("review_game", "Juego", "730"),
-                    ui.input_select("review_limit", "Máximo de reseñas recientes", LIMITS, selected=100),
-                    ui.input_select("sentiment", "Sentimiento VADER", ["Todos", *SENTIMENTS]),
+                    ui.input_select("review_limit", "Cantidad de reseñas", LIMITS, selected=100),
+                    ui.input_select("sentiment", "Clasificación de sentimiento", ["Todos", *SENTIMENTS]),
                     ui.input_select("vote", "Voto de Steam", ["Todos", *VOTES]),
                     ui.input_action_button("retry_reviews", "Volver a consultar")),
-            filters("compare", "Filtros de comparación",
-                    game_select("compare_games", "Juegos para comparar", list(GAME_CHOICES)[:2], True, 3),
-                    ui.input_select("compare_limit", "Máximo por juego", LIMITS, selected=50),
+            filters("compare", "Configurar comparación",
+                    game_select("compare_games", "Videojuegos (2 o 3)", list(GAME_CHOICES)[:2], True, 3),
+                    ui.input_select("compare_limit", "Reseñas por videojuego", LIMITS, selected=50),
                     ui.input_action_button("compare", "Comparar", class_="btn-primary")),
             width=275,
         ),
         ui.navset_tab(
-            page("Ranking", "ranking", ui.h2("Jugadores simultáneos"),
+            page("Ranking", "ranking", ui.h2("Actividad actual de los videojuegos"),
+                 ui.p("Compara cuántos jugadores están conectados simultáneamente en los juegos seleccionados.", class_="section-description"),
                  ui.output_ui("ranking_status"), ui.output_ui("ranking_metrics"),
-                 graph_card("Ranking actual", "rank_chart")),
-            page("Histórico", "history", ui.h2("Histórico de jugadores"),
-                 graph_card("Evolución de jugadores", "history_chart"),
+                 graph_card("Videojuegos ordenados por jugadores conectados", "rank_chart")),
+            page("Histórico", "history", ui.h2("Evolución de la actividad"),
+                 ui.p("Consulta cómo cambia la cantidad de jugadores registrados durante el periodo seleccionado.", class_="section-description"),
+                 graph_card("Evolución de jugadores simultáneos por videojuego", "history_chart"),
                  ui.output_text("history_note"),
                  ui.card(ui.card_header(ui.div(ui.span("Resumen del periodo"),
                          ui.download_button("history_csv", "Descargar histórico CSV"), class_="table-heading")),
                          ui.output_data_frame("history_table"))),
-            page("Reseñas", "reviews", ui.h2("Sentimiento de las reseñas"),
+            page("Reseñas", "reviews", ui.h2("Análisis de opiniones de los jugadores"),
+                 ui.p("Clasifica una muestra de reseñas en positivas, neutrales o negativas y contrasta el resultado con la recomendación de Steam.", class_="section-description"),
                  ui.output_ui("review_heading"), ui.output_ui("review_metrics"),
                  ui.layout_columns(
-                     graph_card("Distribución del puntaje VADER", "histogram",
-                                ui.p("Umbrales en −0.05 y +0.05", class_="muted")),
-                     graph_card("Sentimiento por voto en Steam", "vote_chart",
+                     graph_card("Distribución de puntuaciones de sentimiento (VADER)", "histogram",
+                                ui.p("Valores cercanos a −1 indican opiniones negativas; valores cercanos a +1, positivas. Los límites de clasificación son −0.05 y +0.05.", class_="chart-note")),
+                     graph_card("Sentimiento detectado según la recomendación de Steam", "vote_chart",
                                 ui.input_radio_buttons("scale", "Escala", ["Conteo", "Porcentaje"], inline=True)),
                  ),
                  ui.card(ui.card_header(ui.div(ui.span("Explorar reseñas"),
@@ -97,9 +125,21 @@ app_ui = ui.page_fluid(
                                  ui.p("El puntaje compound va de −1 a +1. Es negativo hasta −0.05 "
                                       "y positivo desde +0.05. Los valores intermedios son neutros. "
                                       "El sarcasmo y la jerga pueden afectar la clasificación."))),
-            page("Comparar juegos", "compare", ui.h2("Comparar juegos"),
-                 ui.p("Reseñas recientes en inglés con el mismo límite por juego.", class_="muted"),
-                 ui.output_ui("comparison_status"), graph_card("Sentimiento y recomendación", "comparison_chart")),
+            page("Comparar juegos", "compare", ui.h2("Comparación de opiniones entre videojuegos"),
+                 ui.p("Compara el porcentaje de reseñas positivas y de recomendaciones de Steam usando muestras del mismo tamaño.", class_="section-description"),
+                 ui.output_ui("comparison_status"), graph_card("Porcentaje de opiniones positivas y recomendaciones", "comparison_chart")),
+            page("Conclusiones", "conclusions", ui.h2("Conclusiones del análisis"),
+                 ui.p("La plataforma integra indicadores de actividad y opinión para ofrecer una visión más completa del comportamiento de los videojuegos en Steam.", class_="section-description"),
+                 ui.layout_columns(
+                     ui.card(ui.card_header("¿Por qué es útil esta plataforma?"),
+                         ui.p("Porque reúne en un mismo espacio la cantidad de jugadores conectados, su evolución histórica y la percepción expresada en las reseñas. Esto facilita consultar y contrastar información sin revisar cada fuente por separado.")),
+                     ui.card(ui.card_header("¿Qué permite identificar?"),
+                         ui.p("Permite reconocer qué juegos concentran más actividad, observar cambios a lo largo del tiempo y explorar si las reseñas reflejan opiniones favorables, neutrales o desfavorables.")),
+                     ui.card(ui.card_header("Alcance y consideraciones"),
+                         ui.p("El análisis de sentimiento utiliza VADER sobre reseñas recientes en inglés. Sus resultados son una estimación automática y pueden verse afectados por sarcasmo, expresiones coloquiales o contexto. El histórico depende de las capturas guardadas por la plataforma.")),
+                     col_widths=(4, 4, 4)),
+                 ui.card(ui.card_header("Conclusión general"),
+                     ui.p("Análisis de Steam convierte datos públicos de actividad y reseñas en información visual y comparable. Su valor está en combinar métricas cuantitativas y análisis de texto para apoyar una interpretación más informada del interés y la percepción de los jugadores, sin sustituir el análisis crítico de las reseñas."))),
             id="section", selected="ranking",
         ),
     ),
@@ -111,23 +151,28 @@ def metric(label, value):
     return ui.div(ui.div(label, class_="muted"), ui.strong(value), class_="metric")
 
 
-def figure_style(figure, height=380):
+def figure_style(figure, height=380, dark=True):
+    background = "#1E2938" if dark else "#FFFFFF"
+    foreground = "#E7EBF1" if dark else "#243247"
+    grid = "#344154" if dark else "#E5EAF1"
     figure.update_layout(
-        template="plotly_dark", paper_bgcolor="#1E2938", plot_bgcolor="#1E2938",
-        font_color="#E7EBF1", height=height, margin=dict(l=12, r=24, t=35, b=15),
-        legend=dict(orientation="h", y=1.08),
+        template="plotly_dark" if dark else "plotly_white",
+        paper_bgcolor=background, plot_bgcolor=background,
+        font_color=foreground, height=height,
+        margin=dict(l=12, r=24, t=42, b=18),
+        legend=dict(orientation="h", y=1.10),
     )
-    figure.update_xaxes(gridcolor="#344154", automargin=True)
-    figure.update_yaxes(gridcolor="#344154", automargin=True)
+    figure.update_xaxes(gridcolor=grid, automargin=True)
+    figure.update_yaxes(gridcolor=grid, automargin=True)
     return figure
 
 
-def empty_figure(message):
+def empty_figure(message, dark=True):
     figure = go.Figure()
     figure.add_annotation(text=message, x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False)
     figure.update_xaxes(visible=False)
     figure.update_yaxes(visible=False)
-    return figure_style(figure, height=210)
+    return figure_style(figure, height=210, dark=dark)
 
 
 def capture_games(app_ids):
@@ -144,6 +189,10 @@ def server(input, output, session):
     reviews_result = reactive.Value(None)
     comparison = reactive.Value(None)
     review_cache = {}
+
+    @reactive.calc
+    def dark_theme():
+        return input.theme_toggle() % 2 == 0
 
     async def get_reviews(app_id, limit):
         key = (app_id, limit)
@@ -182,7 +231,7 @@ def server(input, output, session):
         rows, captured, saved = result
         missing = [row["Juego"] for row in rows if row["Jugadores"] is None]
         return ui.TagList(
-            ui.p(f"Última consulta · {captured:%d/%m/%Y %H:%M:%S} UTC", class_="muted"),
+            ui.p(f"Última actualización · {captured:%d/%m/%Y %H:%M:%S} UTC", class_="muted"),
             ui.p("Sin datos de Steam para " + ", ".join(missing), class_="notice") if missing else None,
             ui.p("La captura no se pudo guardar.", class_="notice") if not saved else None,
         )
@@ -216,13 +265,13 @@ def server(input, output, session):
     def rank_chart():
         data = ranked()
         if data.empty:
-            return empty_figure("No hay conteos disponibles.")
+            return empty_figure("No hay conteos disponibles.", dark=dark_theme())
         figure = px.bar(data, x="Jugadores", y="Juego", orientation="h", text="Jugadores")
         figure.update_traces(marker_color=["#2DD4BF"] + [BLUE] * (len(data) - 1),
                              textposition="outside", texttemplate="%{x:,d}", cliponaxis=False)
         figure.update_xaxes(range=[0, max(1, data["Jugadores"].max() * 1.22)])
         figure.update_yaxes(autorange="reversed", title=None)
-        return figure_style(figure, max(370, 36 * len(data)))
+        return figure_style(figure, max(370, 36 * len(data)), dark=dark_theme())
 
     @reactive.calc
     def history_data():
@@ -240,11 +289,11 @@ def server(input, output, session):
     def history_chart():
         data = history_data()
         if data is None or data.empty:
-            return empty_figure("Sin capturas para los juegos y el periodo seleccionados.")
+            return empty_figure("Sin capturas para los juegos y el periodo seleccionados.", dark=dark_theme())
         figure = px.line(data, x="Captura", y="Jugadores", color="Juego", markers=True,
                          labels={"Captura": "Hora de captura (UTC)", "Jugadores": "Jugadores simultáneos"},
                          color_discrete_sequence=[BLUE, "#FBBF24", "#B794F6"])
-        return figure_style(figure, 440)
+        return figure_style(figure, 440, dark=dark_theme())
 
     @render.text
     def history_note():
@@ -315,15 +364,15 @@ def server(input, output, session):
         if data is None or data.empty:
             return None
         return ui.layout_columns(
-            metric("Textos positivos según VADER", f"{data['VADER'].eq('Positivo').mean():.1%}"),
-            metric("Recomiendan en Steam", f"{data['Voto Steam'].eq('Recomienda').mean():.1%}"),
+            metric("Reseñas positivas según VADER", f"{data['VADER'].eq('Positivo').mean():.1%}"),
+            metric("Recomendaciones positivas en Steam", f"{data['Voto Steam'].eq('Recomienda').mean():.1%}"),
         )
 
     @render_plotly
     def histogram():
         data = current_reviews()
         if data is None or data.empty:
-            return empty_figure("Sin reseñas para analizar.")
+            return empty_figure("Sin reseñas para analizar.", dark=dark_theme())
         figure = px.histogram(data, x="Compound", color="VADER", barmode="stack",
                               category_orders={"VADER": SENTIMENTS}, color_discrete_map=COLORS)
         figure.update_traces(xbins=dict(start=-1, end=1.01, size=0.1))
@@ -331,13 +380,13 @@ def server(input, output, session):
         figure.update_yaxes(title="Reseñas")
         for threshold in (-0.05, 0.05):
             figure.add_vline(x=threshold, line_dash="dot", line_color="#D7DFE9")
-        return figure_style(figure)
+        return figure_style(figure, dark=dark_theme())
 
     @render_plotly
     def vote_chart():
         data = current_reviews()
         if data is None or data.empty:
-            return empty_figure("Sin reseñas para analizar.")
+            return empty_figure("Sin reseñas para analizar.", dark=dark_theme())
         counts = Counter(zip(data["Voto Steam"], data["VADER"]))
         sizes = data["Voto Steam"].value_counts().reindex(VOTES, fill_value=0)
         rows = [
@@ -353,7 +402,7 @@ def server(input, output, session):
                             ticktext=[f"{vote}<br>n = {sizes[vote]}" for vote in VOTES])
         if percentage:
             figure.update_yaxes(tickformat=".0%", range=[0, 1])
-        return figure_style(figure)
+        return figure_style(figure, dark=dark_theme())
 
     @reactive.calc
     def filtered_reviews():
@@ -426,7 +475,7 @@ def server(input, output, session):
     def comparison_chart():
         result = comparison()
         if result is None or len(result[0]) < 2:
-            return empty_figure("Se necesitan datos de dos juegos para comparar.")
+            return empty_figure("Se necesitan datos de dos juegos para comparar.", dark=dark_theme())
         data = pd.DataFrame(result[0])
         measures = ["Textos positivos (VADER)", "Recomiendan (Steam)"]
         figure = px.bar(
@@ -441,7 +490,7 @@ def server(input, output, session):
         figure.update_xaxes(title=None, range=[0, 1.18], tickformat=".0%",
                             tickvals=[0, 0.25, 0.5, 0.75, 1])
         figure.update_yaxes(title=None, autorange="reversed")
-        return figure_style(figure)
+        return figure_style(figure, dark=dark_theme())
 
 
 app = App(app_ui, server)
