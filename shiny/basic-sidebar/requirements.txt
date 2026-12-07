@@ -1,3 +1,6 @@
-shiny
-seaborn
-pandas
+shiny>=1.9,<2
+shinywidgets>=0.8.2,<1
+pandas>=2.2,<4
+plotly>=6,<7
+requests>=2.32,<3
+vaderSentiment==3.3.2
