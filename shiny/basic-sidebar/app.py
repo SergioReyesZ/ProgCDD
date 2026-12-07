@@ -5,12 +5,13 @@ from shared import df
 
 from shiny.express import input, render, ui
 
-ui.page_opts(title="Hello sidebar!")
+ui.page_opts(title="Dashboard de Sergio Alejandro Reyes Zorrilla")
 
 with ui.sidebar():
     ui.input_select("var", "Select variable", choices=["bill_length_mm", "body_mass_g"])
     ui.input_switch("species", "Group by species", value=True)
     ui.input_switch("show_rug", "Show Rug", value=True)
+    ui.input_dark_mode()
 
 
 @render.plot
