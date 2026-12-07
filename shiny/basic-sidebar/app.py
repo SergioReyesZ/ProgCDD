@@ -46,6 +46,7 @@ def page(name, value, *contents):
 
 
 app_ui = ui.page_fluid(
+    ui.tags.link(rel="stylesheet", href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"),
     ui.include_css(Path(__file__).with_name("dashboard.css")),
     ui.tags.header(
         ui.div(
@@ -54,7 +55,7 @@ app_ui = ui.page_fluid(
                 ui.p("Plataforma de análisis de actividad y opiniones de videojuegos"),
                 class_="heading-copy",
             ),
-            ui.input_action_button("theme_toggle", "☀️ Cambiar a tema claro", class_="theme-button"),
+            ui.input_action_button("theme_toggle", ui.tags.span(ui.tags.i(class_="bi bi-sun-fill", aria_hidden="true"), " Tema claro"), class_="theme-button"),
             class_="heading-row",
         ),
         class_="dashboard-heading",
@@ -65,15 +66,25 @@ app_ui = ui.page_fluid(
           const button = document.getElementById("theme_toggle");
           if (!button || button.dataset.themeReady) return;
           button.dataset.themeReady = "true";
-          document.documentElement.dataset.theme = "dark";
+          const root = document.documentElement;
+          root.dataset.theme = "dark";
+          const updateButton = () => {
+            const isDark = root.dataset.theme !== "light";
+            button.innerHTML = isDark
+              ? '<i class="bi bi-sun-fill" aria-hidden="true"></i><span> Tema claro</span>'
+              : '<i class="bi bi-moon-stars-fill" aria-hidden="true"></i><span> Tema oscuro</span>';
+            button.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+            button.setAttribute("title", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+          };
+          updateButton();
           button.addEventListener("click", () => {
-            const light = document.documentElement.dataset.theme !== "light";
-            document.documentElement.dataset.theme = light ? "light" : "dark";
-            button.textContent = light ? "🌙 Cambiar a tema oscuro" : "☀️ Cambiar a tema claro";
+            root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+            updateButton();
           });
         };
         document.addEventListener("shiny:connected", applyTheme);
         document.addEventListener("DOMContentLoaded", applyTheme);
+        window.addEventListener("load", applyTheme);
         setTimeout(applyTheme, 300);
       })();
     """),
@@ -81,7 +92,7 @@ app_ui = ui.page_fluid(
         ui.sidebar(
             filters("ranking", "Configurar ranking",
                     game_select("games", "Videojuegos incluidos", list(GAME_CHOICES), True),
-                    ui.input_action_button("refresh", "Actualizar conteos")),
+                    ui.input_action_button("refresh", ui.tags.span(ui.tags.i(class_="bi bi-arrow-clockwise", aria_hidden="true"), " Actualizar conteos"))),
             filters("history", "Configurar histórico",
                     ui.input_select("days", "Periodo", {"1": "1 día", "7": "7 días", "30": "30 días"}, selected="7"),
                     game_select("history_games", "Videojuegos (máximo 3)", list(GAME_CHOICES)[:3], True, 3)),
@@ -90,11 +101,11 @@ app_ui = ui.page_fluid(
                     ui.input_select("review_limit", "Cantidad de reseñas", LIMITS, selected=100),
                     ui.input_select("sentiment", "Clasificación de sentimiento", ["Todos", *SENTIMENTS]),
                     ui.input_select("vote", "Voto de Steam", ["Todos", *VOTES]),
-                    ui.input_action_button("retry_reviews", "Volver a consultar")),
+                    ui.input_action_button("retry_reviews", ui.tags.span(ui.tags.i(class_="bi bi-arrow-repeat", aria_hidden="true"), " Volver a consultar"))),
             filters("compare", "Configurar comparación",
                     game_select("compare_games", "Videojuegos (2 o 3)", list(GAME_CHOICES)[:2], True, 3),
                     ui.input_select("compare_limit", "Reseñas por videojuego", LIMITS, selected=50),
-                    ui.input_action_button("compare", "Comparar", class_="btn-primary")),
+                    ui.input_action_button("compare", ui.tags.span(ui.tags.i(class_="bi bi-bar-chart-line", aria_hidden="true"), " Comparar videojuegos"), class_="btn-primary")),
             width=275,
         ),
         ui.navset_tab(
@@ -107,7 +118,7 @@ app_ui = ui.page_fluid(
                  graph_card("Evolución de jugadores simultáneos por videojuego", "history_chart"),
                  ui.output_text("history_note"),
                  ui.card(ui.card_header(ui.div(ui.span("Resumen del periodo"),
-                         ui.download_button("history_csv", "Descargar histórico CSV"), class_="table-heading")),
+                         ui.download_button("history_csv", ui.tags.span(ui.tags.i(class_="bi bi-download", aria_hidden="true"), " Descargar CSV")), class_="table-heading")),
                          ui.output_data_frame("history_table"))),
             page("Reseñas", "reviews", ui.h2("Análisis de opiniones de los jugadores"),
                  ui.p("Clasifica una muestra de reseñas en positivas, neutrales o negativas y contrasta el resultado con la recomendación de Steam.", class_="section-description"),
@@ -119,7 +130,7 @@ app_ui = ui.page_fluid(
                                 ui.input_radio_buttons("scale", "Escala", ["Conteo", "Porcentaje"], inline=True)),
                  ),
                  ui.card(ui.card_header(ui.div(ui.span("Explorar reseñas"),
-                         ui.download_button("review_csv", "Descargar reseñas filtradas"), class_="table-heading")),
+                         ui.download_button("review_csv", ui.tags.span(ui.tags.i(class_="bi bi-download", aria_hidden="true"), " Descargar CSV")), class_="table-heading")),
                          ui.output_text("review_count"), ui.output_data_frame("review_table")),
                  ui.tags.details(ui.tags.summary("Cómo se interpreta VADER"),
                                  ui.p("El puntaje compound va de −1 a +1. Es negativo hasta −0.05 "
@@ -131,14 +142,14 @@ app_ui = ui.page_fluid(
             page("Conclusiones", "conclusions", ui.h2("Conclusiones del análisis"),
                  ui.p("La plataforma integra indicadores de actividad y opinión para ofrecer una visión más completa del comportamiento de los videojuegos en Steam.", class_="section-description"),
                  ui.layout_columns(
-                     ui.card(ui.card_header("¿Por qué es útil esta plataforma?"),
+                     ui.card(ui.card_header(ui.tags.span(ui.tags.i(class_="bi bi-lightbulb", aria_hidden="true"), " ¿Por qué es útil esta plataforma?")),
                          ui.p("Porque reúne en un mismo espacio la cantidad de jugadores conectados, su evolución histórica y la percepción expresada en las reseñas. Esto facilita consultar y contrastar información sin revisar cada fuente por separado.")),
-                     ui.card(ui.card_header("¿Qué permite identificar?"),
+                     ui.card(ui.card_header(ui.tags.span(ui.tags.i(class_="bi bi-search", aria_hidden="true"), " ¿Qué permite identificar?")),
                          ui.p("Permite reconocer qué juegos concentran más actividad, observar cambios a lo largo del tiempo y explorar si las reseñas reflejan opiniones favorables, neutrales o desfavorables.")),
-                     ui.card(ui.card_header("Alcance y consideraciones"),
+                     ui.card(ui.card_header(ui.tags.span(ui.tags.i(class_="bi bi-info-circle", aria_hidden="true"), " Alcance y consideraciones")),
                          ui.p("El análisis de sentimiento utiliza VADER sobre reseñas recientes en inglés. Sus resultados son una estimación automática y pueden verse afectados por sarcasmo, expresiones coloquiales o contexto. El histórico depende de las capturas guardadas por la plataforma.")),
                      col_widths=(4, 4, 4)),
-                 ui.card(ui.card_header("Conclusión general"),
+                 ui.card(ui.card_header(ui.tags.span(ui.tags.i(class_="bi bi-check2-circle", aria_hidden="true"), " Conclusión general")),
                      ui.p("Análisis de Steam convierte datos públicos de actividad y reseñas en información visual y comparable. Su valor está en combinar métricas cuantitativas y análisis de texto para apoyar una interpretación más informada del interés y la percepción de los jugadores, sin sustituir el análisis crítico de las reseñas."))),
             id="section", selected="ranking",
         ),
@@ -147,8 +158,13 @@ app_ui = ui.page_fluid(
 )
 
 
-def metric(label, value):
-    return ui.div(ui.div(label, class_="muted"), ui.strong(value), class_="metric")
+def metric(label, value, description="", icon="bi-graph-up"):
+    return ui.div(
+        ui.div(ui.tags.i(class_=f"bi {icon}", aria_hidden="true"), ui.span(label), class_="metric-label"),
+        ui.strong(value),
+        ui.p(description, class_="metric-description") if description else None,
+        class_="metric",
+    )
 
 
 def figure_style(figure, height=380, dark=True):
@@ -243,11 +259,13 @@ def server(input, output, session):
             return None
         top = data.iloc[0]
         return ui.layout_columns(
-            ui.div(ui.div(ui.div("Líder del ranking", class_="muted"), ui.strong(top["Juego"])),
-                   ui.input_action_button("leader", "Ver reseñas del líder", class_="btn-primary"),
+            ui.div(ui.div(ui.div(ui.tags.i(class_="bi bi-trophy-fill", aria_hidden="true"), ui.span(" Juego con mayor actividad"), class_="metric-label"), ui.strong(top["Juego"])),
+                   ui.input_action_button("leader", ui.tags.span(ui.tags.i(class_="bi bi-chat-square-text", aria_hidden="true"), " Consultar reseñas"), class_="btn-primary"),
                    class_="metric leader"),
-            metric("Jugadores del líder", f"{top['Jugadores']:,}"),
-            metric("Juegos con datos", f"{len(data)} de {len(snapshot()[0])}"),
+            metric("Jugadores conectados", f"{top['Jugadores']:,}",
+                   "Usuarios conectados simultáneamente en el juego líder.", "bi-people-fill"),
+            metric("Cobertura de consulta", f"{len(data)} / {len(snapshot()[0])}",
+                   "Videojuegos seleccionados que devolvieron datos de actividad.", "bi-database-check"),
             col_widths=(6, 3, 3),
         )
 
